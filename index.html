@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中国画知识问卷</title>
+    <link rel="icon" href="data:,">
+
+    <script src="jspsych/jspsych.js"></script>
+    <script src="jspsych/plugin-html-button-response.js"></script>
+    <script src="jspsych/plugin-preload.js"></script>
+    <script src="jspsych/plugin-survey.js"></script>
+    <script src="modules/chinese_painting_knowledge.js"></script>
+
+    <link href="jspsych/jspsych.css" rel="stylesheet" type="text/css">
+    <link href="jspsych/survey.css" rel="stylesheet" type="text/css">
+
+    <style>
+        body,
+        .sd-root-modern,
+        .jspsych-display-element,
+        .jspsych-btn {
+            font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+        }
+
+        .sd-progress,
+        .sd-body__progress--top {
+            display: none !important;
+        }
+
+        #subject-input-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            box-sizing: border-box;
+            background: #fff;
+        }
+
+        #subject-input-card {
+            width: min(92vw, 660px);
+            max-height: 92vh;
+            padding: 38px 42px;
+            overflow-y: auto;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        #subject-input-card h1 {
+            margin: 0 0 12px;
+            font-size: 30px;
+            line-height: 1.25;
+        }
+
+        #subject-input-card p {
+            margin: 0 0 28px;
+            color: #555;
+            line-height: 1.5;
+        }
+
+        #participant-form {
+            display: grid;
+            gap: 18px;
+            text-align: left;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 100px minmax(0, 1fr);
+            gap: 18px;
+            align-items: center;
+        }
+
+        .form-row label,
+        .birth-label {
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-control,
+        #participant_gender,
+        .birth-selects select {
+            width: 100%;
+            height: 44px;
+            padding: 8px 12px;
+            box-sizing: border-box;
+            border: 1px solid #b8b8b8;
+            border-radius: 4px;
+            background: #fff;
+            color: #222;
+            font-family: inherit;
+            font-size: 16px;
+        }
+
+        .form-control:focus,
+        #participant_gender:focus,
+        .birth-selects select:focus {
+            border-color: #2f6fab;
+            outline: 2px solid rgba(47, 111, 171, 0.18);
+            outline-offset: 1px;
+        }
+
+        .birth-selects {
+            display: grid;
+            grid-template-columns: 1.45fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        #form-error {
+            min-height: 1.5em;
+            margin: -4px 0 0;
+            color: #b42318;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        #start-questionnaire,
+        #download-again {
+            padding: 10px 28px;
+            border: 0;
+            border-radius: 4px;
+            background: #2f6fab;
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        #start-questionnaire {
+            width: 100%;
+            margin-top: 2px;
+        }
+
+        #download-again {
+            margin-top: 10px;
+        }
+
+        @media (max-width: 560px) {
+            #subject-input-card {
+                padding: 28px 22px;
+            }
+
+            #subject-input-card h1 {
+                font-size: 26px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+                gap: 8px;
+            }
+
+            .birth-selects {
+                grid-template-columns: 1.25fr 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="subject-input-overlay">
+        <div id="subject-input-card">
+            <h1>中国画知识问卷</h1>
+            <p>请填写以下信息后开始问卷。</p>
+            <form id="participant-form" novalidate>
+                <div class="form-row">
+                    <label for="participant_name">姓名</label>
+                    <input id="participant_name" class="form-control" type="text" autocomplete="name" placeholder="请填写姓名">
+                </div>
+                <div class="form-row">
+                    <label for="participant_gender">性别</label>
+                    <select id="participant_gender">
+                        <option value="">请选择</option>
+                        <option value="女">女</option>
+                        <option value="男">男</option>
+                        <option value="非二元性别">非二元性别</option>
+                        <option value="不愿透露">不愿透露</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <span class="birth-label">出生年月日</span>
+                    <div class="birth-selects">
+                        <select id="birth_year" aria-label="出生年份">
+                            <option value="">年份</option>
+                        </select>
+                        <select id="birth_month" aria-label="出生月份">
+                            <option value="">月份</option>
+                        </select>
+                        <select id="birth_day" aria-label="出生日期">
+                            <option value="">日期</option>
+                        </select>
+                    </div>
+                </div>
+                <p id="form-error" role="alert"></p>
+                <button id="start-questionnaire" type="submit">开始问卷</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const questionnaireStartedAt = new Date();
+        let participantName = "";
+        let participantGender = "";
+        let participantBirthDate = "";
+        let questionnaireFinished = false;
+
+        const jsPsych = initJsPsych({
+            show_progress_bar: true
+        });
+
+        const participantForm = document.getElementById("participant-form");
+        const participantNameInput = document.getElementById("participant_name");
+        const participantGenderSelect = document.getElementById("participant_gender");
+        const birthYearSelect = document.getElementById("birth_year");
+        const birthMonthSelect = document.getElementById("birth_month");
+        const birthDaySelect = document.getElementById("birth_day");
+        const formError = document.getElementById("form-error");
+
+        function addOption(select, value, text) {
+            const option = document.createElement("option");
+            option.value = String(value);
+            option.textContent = text;
+            select.appendChild(option);
+        }
+
+        function getDaysInMonth(year, month) {
+            if (!year || !month) {
+                return 31;
+            }
+            return new Date(Number(year), Number(month), 0).getDate();
+        }
+
+        function updateBirthDays() {
+            const selectedDay = birthDaySelect.value;
+            const dayCount = getDaysInMonth(birthYearSelect.value, birthMonthSelect.value);
+            birthDaySelect.replaceChildren();
+            addOption(birthDaySelect, "", "日期");
+            for (let day = 1; day <= dayCount; day++) {
+                addOption(birthDaySelect, day, day + "日");
+            }
+            if (Number(selectedDay) <= dayCount) {
+                birthDaySelect.value = selectedDay;
+            }
+        }
+
+        (function initializeBirthSelects() {
+            const currentYear = new Date().getFullYear();
+            const earliestYear = currentYear - 100;
+            for (let year = currentYear; year >= earliestYear; year--) {
+                addOption(birthYearSelect, year, year + "年");
+            }
+            for (let month = 1; month <= 12; month++) {
+                addOption(birthMonthSelect, month, month + "月");
+            }
+            updateBirthDays();
+        })();
+
+        birthYearSelect.addEventListener("change", updateBirthDays);
+        birthMonthSelect.addEventListener("change", updateBirthDays);
+
+        function toBeijingISOString(date) {
+            const beijingTime = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+            return beijingTime.toISOString().replace("Z", "+08:00");
+        }
+
+        function getResponse(testPart) {
+            const trials = jsPsych.data.get().values();
+            for (let index = 0; index < trials.length; index++) {
+                if (trials[index].test_part === testPart) {
+                    return trials[index].response || {};
+                }
+            }
+            return {};
+        }
+
+        function csvEscape(value) {
+            const text = value === null || value === undefined ? "" : String(value);
+            return '"' + text.replace(/"/g, '""') + '"';
+        }
+
+        function safeFileStem(value) {
+            const stem = String(value || "")
+                .trim()
+                .replace(/[\\/:*?"<>|]+/g, "_")
+                .replace(/\s+/g, "_");
+            return stem || "被试";
+        }
+
+        const partAAnswerKey = {
+            1: "C",
+            2: "A",
+            3: "B",
+            4: "A",
+            5: "D",
+            6: "B"
+        };
+
+        const partBAnswerKey = {
+            1: {
+                artistOrWork: [
+                    "周昉",
+                    "周景玄",
+                    "周仲朗",
+                    "簪花仕女图"
+                ],
+                style: [
+                    "唐代仕女画",
+                    "绮罗人物画",
+                    "工笔重彩"
+                ]
+            },
+            2: {
+                artistOrWork: [
+                    "王希孟",
+                    "千里江山图"
+                ],
+                style: [
+                    "宋代院体青绿山水",
+                    "大青绿设色",
+                    "大青绿",
+                    "工笔重彩"
+                ]
+            },
+            3: {
+                artistOrWork: [
+                    "张择端",
+                    "清明上河图"
+                ],
+                style: [
+                    "风俗画",
+                    "市井风俗长卷",
+                    "界画"
+                ]
+            },
+            4: {
+                artistOrWork: [
+                    "徐悲鸿",
+                    "奔马图"
+                ],
+                style: [
+                    "近现代写实水墨",
+                    "中西融合",
+                    "写意动物画"
+                ]
+            },
+            5: {
+                artistOrWork: [
+                    "黄公望",
+                    "黃公望",
+                    "大痴",
+                    "大痴道人",
+                    "富春山居图"
+                ],
+                style: [
+                    "元代文人山水",
+                    "南宗山水",
+                    "浅绛山水"
+                ]
+            },
+            6: {
+                artistOrWork: [
+                    "顾闳中",
+                    "韩熙载夜宴图"
+                ],
+                style: [
+                    "五代宫廷人物画",
+                    "工笔重彩",
+                    "叙事性长卷"
+                ]
+            },
+            7: {
+                artistOrWork: [
+                    "仇英",
+                    "仇实父",
+                    "汉宫春晓图"
+                ],
+                style: [
+                    "吴门画派",
+                    "工笔重彩仕女画",
+                    "青绿山水与人物结合"
+                ]
+            },
+            8: {
+                artistOrWork: [
+                    "阎立本",
+                    "步辇图"
+                ],
+                style: [
+                    "唐代人物画",
+                    "工笔重彩",
+                    "历史纪实性长卷"
+                ]
+            },
+            9: {
+                artistOrWork: [
+                    "赵佶",
+                    "宋徽宗",
+                    "瑞鹤图"
+                ],
+                style: [
+                    "北宋院体花鸟画",
+                    "工笔写实"
+                ]
+            },
+            10: {
+                artistOrWork: [
+                    "吴冠中",
+                    "残荷新柳"
+                ],
+                style: [
+                    "中国现代油画"
+                ]
+            }
+        };
+
+        const traditionalToSimplified = {
+            "圖": "图",
+            "張": "张",
+            "擇": "择",
+            "鴻": "鸿",
+            "馬": "马",
+            "顧": "顾",
+            "閎": "闳",
+            "韓": "韩",
+            "載": "载",
+            "漢": "汉",
+            "閻": "阎",
+            "輦": "辇",
+            "趙": "赵",
+            "吳": "吴",
+            "殘": "残",
+            "畫": "画",
+            "綺": "绮",
+            "筆": "笔",
+            "體": "体",
+            "綠": "绿",
+            "風": "风",
+            "長": "长",
+            "現": "现",
+            "實": "实",
+            "寫": "写",
+            "動": "动",
+            "淺": "浅",
+            "絳": "绛",
+            "宮": "宫",
+            "敘": "叙",
+            "門": "门",
+            "與": "与",
+            "歷": "历",
+            "紀": "纪",
+            "鳥": "鸟",
+            "國": "国",
+            "黃": "黄",
+            "鶴": "鹤"
+        };
+
+        function normalizeAnswer(value) {
+            return String(value || "")
+                .normalize("NFKC")
+                .toLowerCase()
+                .replace(/[^\p{L}\p{N}]+/gu, " ")
+                .replace(/./gu, function(character) {
+                    return traditionalToSimplified[character] || character;
+                })
+                .trim()
+                .replace(/\s+/g, " ");
+        }
+
+        function matchesAcceptedAnswer(givenAnswer, acceptedAnswers) {
+            const normalizedGiven = normalizeAnswer(givenAnswer);
+            if (!normalizedGiven) {
+                return false;
+            }
+
+            const paddedGiven = " " + normalizedGiven + " ";
+            return acceptedAnswers.some(function(acceptedAnswer) {
+                const normalizedAccepted = normalizeAnswer(acceptedAnswer);
+                return normalizedAccepted &&
+                    (paddedGiven.includes(" " + normalizedAccepted + " ") ||
+                        normalizedGiven.includes(normalizedAccepted));
+            });
+        }
+
+        function calculateScores(partA, partB) {
+            let partAScore = 0;
+            let artistScore = 0;
+            let styleScore = 0;
+
+            for (let item = 1; item <= 6; item++) {
+                if (matchesAcceptedAnswer(
+                    partA["A" + item],
+                    [partAAnswerKey[item]]
+                )) {
+                    partAScore++;
+                }
+            }
+
+            for (let item = 1; item <= 10; item++) {
+                const key = partBAnswerKey[item];
+                if (matchesAcceptedAnswer(
+                    partB["B" + item + "_1"],
+                    key.artistOrWork
+                )) {
+                    artistScore++;
+                }
+                if (matchesAcceptedAnswer(
+                    partB["B" + item + "_2"],
+                    key.style
+                )) {
+                    styleScore++;
+                }
+            }
+
+            return {
+                partA: partAScore,
+                artist: artistScore,
+                style: styleScore,
+                total: partAScore + artistScore + styleScore
+            };
+        }
+
+        function buildResponseCsv() {
+            const partA = getResponse("chinese-painting-part-a");
+            const partB = getResponse("chinese-painting-part-b");
+            const scores = calculateScores(partA, partB);
+            const completedAt = new Date();
+            const durationSeconds = Math.round((completedAt - questionnaireStartedAt) / 1000);
+
+            const headers = [
+                "姓名",
+                "性别",
+                "出生日期",
+                "开始时间",
+                "完成时间",
+                "用时秒数"
+            ];
+            const values = [
+                participantName,
+                participantGender,
+                participantBirthDate,
+                toBeijingISOString(questionnaireStartedAt),
+                toBeijingISOString(completedAt),
+                durationSeconds
+            ];
+
+            for (let item = 1; item <= 6; item++) {
+                headers.push("A" + item);
+                values.push(partA["A" + item] || "");
+            }
+
+            for (let item = 1; item <= 10; item++) {
+                headers.push("B" + item + "_熟悉度");
+                headers.push("B" + item + "_艺术家");
+                headers.push("B" + item + "_风格");
+
+                const familiarity = partB["B" + item + "_0"];
+                values.push(
+                    familiarity === 1 || familiarity === "1"
+                        ? "是"
+                        : familiarity === 0 || familiarity === "0"
+                            ? "否"
+                            : ""
+                );
+                values.push(partB["B" + item + "_1"] || "");
+                values.push(partB["B" + item + "_2"] || "");
+            }
+
+            headers.push("总分");
+            values.push(scores.total);
+
+            return [headers, values]
+                .map(function(row) {
+                    return row.map(csvEscape).join(",");
+                })
+                .join("\r\n");
+        }
+
+        function downloadResponses() {
+            const csv = "\uFEFF" + buildResponseCsv();
+            const blob = new Blob([csv], {type: "text/csv;charset=utf-8;"});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+
+            link.href = url;
+            link.download = safeFileStem(participantName) + "_中国画知识问卷_" + timestamp + ".csv";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(function() {
+                URL.revokeObjectURL(url);
+            }, 1000);
+        }
+
+        function buildCompletionTrial() {
+            return {
+                type: jsPsychHtmlButtonResponse,
+                stimulus: `
+                    <div style="max-width:760px;margin:0 auto;text-align:center;">
+                        <h2>感谢您完成本问卷。</h2>
+                        <p>答卷文件已开始下载。</p>
+                        <p>如果下载未开始，请使用下方按钮。</p>
+                        <button id="download-again" type="button">重新下载答卷文件</button>
+                    </div>
+                `,
+                choices: ["完成"],
+                data: {
+                    test_part: "completion"
+                },
+                on_load: function() {
+                    downloadResponses();
+                    const button = document.getElementById("download-again");
+                    if (button) {
+                        button.addEventListener("click", downloadResponses);
+                    }
+                },
+                on_finish: function() {
+                    questionnaireFinished = true;
+                }
+            };
+        }
+
+        function startQuestionnaire(event) {
+            event.preventDefault();
+            formError.textContent = "";
+
+            const name = participantNameInput.value.trim();
+            const gender = participantGenderSelect.value;
+            const year = Number(birthYearSelect.value);
+            const month = Number(birthMonthSelect.value);
+            const day = Number(birthDaySelect.value);
+
+            if (!name) {
+                formError.textContent = "请填写姓名。";
+                participantNameInput.focus();
+                return;
+            }
+            if (!gender) {
+                formError.textContent = "请选择性别。";
+                participantGenderSelect.focus();
+                return;
+            }
+            if (!year || !month || !day) {
+                formError.textContent = "请选择完整的出生年月日。";
+                (!year ? birthYearSelect : !month ? birthMonthSelect : birthDaySelect).focus();
+                return;
+            }
+
+            const birthDate = new Date(year, month - 1, day);
+            if (birthDate.getFullYear() !== year ||
+                birthDate.getMonth() !== month - 1 ||
+                birthDate.getDate() !== day) {
+                formError.textContent = "请选择有效的出生日期。";
+                birthDaySelect.focus();
+                return;
+            }
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            if (birthDate > today) {
+                formError.textContent = "出生日期不能晚于今天。";
+                birthYearSelect.focus();
+                return;
+            }
+
+            participantName = name;
+            participantGender = gender;
+            participantBirthDate = [
+                year,
+                String(month).padStart(2, "0"),
+                String(day).padStart(2, "0")
+            ].join("-");
+            document.getElementById("subject-input-overlay").style.display = "none";
+
+            jsPsych.data.addProperties({
+                participant_name: participantName,
+                participant_gender: participantGender,
+                participant_birth_date: participantBirthDate,
+                start_iso: toBeijingISOString(questionnaireStartedAt)
+            });
+
+            const preloadTrial = {
+                type: jsPsychPreload,
+                message: "正在加载问卷图片，请稍候。",
+                continue_after_error: false,
+                images: ChinesePaintingKnowledge.getPreloadImages()
+            };
+
+            const trials = [preloadTrial]
+                .concat(ChinesePaintingKnowledge.getTrials())
+                .concat([buildCompletionTrial()]);
+
+            jsPsych.run(trials);
+        }
+
+        participantForm.addEventListener("submit", startQuestionnaire);
+
+        window.addEventListener("beforeunload", function(event) {
+            if (!questionnaireFinished && participantName) {
+                event.preventDefault();
+                event.returnValue = "";
+            }
+        });
+    </script>
+</body>
+</html>
